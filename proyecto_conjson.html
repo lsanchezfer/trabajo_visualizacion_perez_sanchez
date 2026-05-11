@@ -1,0 +1,1062 @@
+<html>
+<head>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="datos.js"></script>
+
+<style>
+    .dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; font-family: sans-serif; }
+    .chart-container { border: 1px solid #ddd; padding: 15px; border-radius: 8px; background: #f9f9f9; }
+    canvas, svg { background: white; width: 100%; height: auto; display: block; }
+#miChart {
+    max-height: 400px !important; /* Limita la altura física del donut */
+    width: auto !important;      /* Permite que el ancho se ajuste proporcionalmente */
+    margin: 0 auto;              /* Lo mantiene centrado en su cuadro */
+	
+.chart-wrapper-chartjs {
+    height: 280px;
+    overflow: hidden;
+}
+
+.chart-wrapper-chartjs canvas {
+    height: 100% !important;
+}
+}
+
+</style>
+</head>
+
+<body>
+<h1 style="text-align:center;font-family:sans-serif;margin-top:10px;">
+  Dashboard de Analítica E-commerce
+</h1>
+<h2 style="text-align:center;font-family:sans-serif;">
+	Raúl Pérez Revuelta (rperezrevue) y Laura Sánchez Fernández (lsanchezfer)
+</h2>
+<div class="dashboard">
+    <div class="chart-container">
+        <h3>Pedidos por Hora (Canvas) — rperezrevue</h3>
+        <canvas id="miCanvas"></canvas>
+    </div>
+
+    <div class="chart-container">
+        <h3>Entrega por CCAA (SVG) — rperezrevue</h3>
+        <svg id="miSVG" viewBox="0 0 520 450"></svg>
+    </div>
+
+    <div class="chart-container">
+        <h3>Métodos de Pago (Chart.js) — rperezrevue</h3>
+        <canvas id="miChart"></canvas>
+    </div>
+
+    <div class="chart-container">
+        <h3>Precio vs Rating (D3.js) — rperezrevue</h3>
+        <div id="miD3"></div>
+    </div>
+	
+	<div class="chart-container">
+        <h3>Eficiencia del Carrito vs Pedidos (Canvas) — lsanchezfer</h3>
+        <canvas id="nuevoCanvas"></canvas>
+    </div>
+	
+	<div class="chart-container">
+        <h3>Motivos de Devolución (SVG) — lsanchezfer</h3>
+        <svg id="nuevoSVG" viewBox="0 0 400 200"></svg>
+    </div>
+	
+	<div class="chart-container">
+        <h3>Estado de Pedidos (Chart.js) — lsanchezfer</h3>
+            <div class="chart-wrapper-chartjs">
+				<canvas id="nuevoChartJS"></canvas>
+			</div>
+    </div>
+	
+	<div class="chart-container">
+        <h3>Segmentos de Clientes (D3.js) — lsanchezfer</h3>
+        <div id="nuevoD3"></div>
+    </div>
+
+
+
+<script type="text/javascript">
+const dat=misDatos
+
+const vec_canvas= dat.pedidosHora;
+const vec_svg=dat.entregasCCAA;
+const chart_vec=dat.metodosPago;
+const d3_vec=dat.preciosRatings;
+
+const chart_2=dat.estadoPedidos;
+const svg_2=dat.motivosDevolucion;
+const d3_3=dat.segmentoClientes;
+const canvas_2=dat.sesionesPedidos;
+
+window.onload=function(){
+const canvas = document.getElementById("miCanvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = 900;
+canvas.height = 600;
+
+let conteo = {};
+
+vec_canvas.forEach(d => {
+    const hora = Number(d.HoraPedido.split(":")[0]);
+    conteo[hora] = (conteo[hora] || 0) + 1;
+});
+
+const datos = [];
+
+for (let h = 0; h < 24; h++) {
+    datos.push({
+        hora: h,
+        pedidos: conteo[h] || 0
+    });
+}
+
+margenIzqCanvas = 45;
+margenAbajoCanvas = 35;
+margenArribaCanvas = 20;
+anchoGrafico = canvas.width - margenIzqCanvas - 20;
+altoGrafico = canvas.height - margenArribaCanvas - margenAbajoCanvas;
+
+const maxPedidos = Math.max(...datos.map(d => d.pedidos));
+escalaY = altoGrafico / maxPedidos;
+
+anchoBarra = anchoGrafico / datos.length - 6;
+
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+ctx.fillStyle = "white";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+// líneas horizontales (las de referencia)
+ctx.strokeStyle = "#dddddd"; // color lineas gris claro
+ctx.fillStyle = "#333"; // color texto gris claro
+ctx.font = "11px Arial";
+ctx.textAlign = "right";
+
+for (let i = 0; i <= 5; i++) {
+    const valor = Math.round((maxPedidos / 5) * i);
+    const y = margenArribaCanvas + altoGrafico - valor * escalaY;
+
+    ctx.beginPath();
+    ctx.moveTo(margenIzqCanvas, y);
+    ctx.lineTo(canvas.width - 20, y);
+    ctx.stroke();
+
+    ctx.fillText(valor, margenIzqCanvas - 8, y + 4);
+}
+
+// ejes
+ctx.strokeStyle = "#777";
+ctx.beginPath();
+ctx.moveTo(margenIzqCanvas, margenArribaCanvas);
+ctx.lineTo(margenIzqCanvas, margenArribaCanvas + altoGrafico);
+ctx.lineTo(canvas.width - 20, margenArribaCanvas + altoGrafico);
+ctx.stroke();
+
+// degradado general
+const degradado = ctx.createLinearGradient(margenIzqCanvas, 0, canvas.width, 0);
+degradado.addColorStop(0, "#f6c35b");
+degradado.addColorStop(0.5, "#e97832");
+degradado.addColorStop(1, "#a9153e");
+
+// barras
+datos.forEach((d, i) => {
+     let x = margenIzqCanvas + i * (anchoGrafico / datos.length) + 3;
+     let alto = d.pedidos * escalaY;
+     let y = margenArribaCanvas + altoGrafico - alto; // Las barras crecen de arriba hacia abajo
+
+    ctx.fillStyle = degradado;
+    ctx.fillRect(x, y, anchoBarra, alto);
+
+    ctx.fillStyle = "#333";
+    ctx.font = "10px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(d.hora, x + anchoBarra / 2, margenArribaCanvas + altoGrafico + 16);
+});
+
+// textos ejes
+ctx.fillStyle = "#333";
+ctx.font = "12px Arial";
+ctx.textAlign = "center";
+ctx.fillText("Horas del día", margenIzqCanvas + anchoGrafico / 2, canvas.height - 5);
+
+ctx.save();
+ctx.translate(14, margenArribaCanvas + altoGrafico / 2);
+ctx.rotate(-Math.PI / 2);
+ctx.fillText("Número de pedidos", 0, 0);
+ctx.restore();
+
+    // 2. DIBUJAR SVG
+const svg = document.getElementById("miSVG");
+
+svg.innerHTML = "";
+
+const agrupado = {};
+
+vec_svg.forEach(d => {
+    const ccaa = d.CCAAEntrega;
+    const raw = Number(String(d.TiempoEntregaDias).replace(",", "."));
+	const dias=Number(raw)
+    
+	if (!isNaN(dias)&&dias<100){ // dejamos fuera valores nulos y outliers muy grandes
+	if (!agrupado[ccaa]) { // creamos un grupo para esa ccaa si no existe ya
+        agrupado[ccaa] = {
+            suma: 0, // número total de dias de reparto en esa ccaa
+            cantidad: 0 // número total de entregas en esa ccaa
+        };
+    }
+
+    agrupado[ccaa].suma += dias;
+    agrupado[ccaa].cantidad++;
+	}
+});
+
+const datosSVG = Object.entries(agrupado).map(([ccaa, datos]) => ({ // convierte agrupado en un array
+    ccaa: ccaa,
+    dias: datos.suma / datos.cantidad // media de días por entrega
+}));
+
+datosSVG.sort((a, b) => b.dias - a.dias);
+
+const datosFinales = datosSVG;
+
+ margenIzq = 200;
+ margenTop = 30;
+ altoBarra = 15;
+ separacion = 20;
+ escala = 55;
+
+for (let i = 0; i <= 5; i++) { // lineas verticales de referencia
+    const x = margenIzq + i * escala;
+
+    const linea = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    linea.setAttribute("x1", x);
+    linea.setAttribute("y1", 15);
+    linea.setAttribute("x2", x);
+    linea.setAttribute("y2", 380);
+    linea.setAttribute("stroke", "#d0d0d0");
+    linea.setAttribute("stroke-width", "1");
+    svg.appendChild(linea);
+
+    const num = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    num.setAttribute("x", x);
+    num.setAttribute("y", 390);
+    num.setAttribute("font-size", "10");
+    num.setAttribute("text-anchor", "middle");
+    num.textContent = i;
+    svg.appendChild(num);
+}
+
+datosFinales.forEach((d, i) => {
+    const y = margenTop + i * separacion;
+
+    const texto = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    texto.setAttribute("x", margenIzq - 20);
+    texto.setAttribute("y", y + 15);
+    texto.setAttribute("font-size", "12");
+    texto.setAttribute("text-anchor", "end");
+    texto.textContent = d.ccaa;
+    svg.appendChild(texto);
+
+    const barra = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    barra.setAttribute("x", margenIzq);
+    barra.setAttribute("y", y);
+    barra.setAttribute("width", d.dias * escala);
+    barra.setAttribute("height", altoBarra);
+    barra.setAttribute("fill", "#2A9D8F");
+    svg.appendChild(barra);
+
+    const valor = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    valor.setAttribute("x", margenIzq + d.dias * escala + 8);
+    valor.setAttribute("y", y + 15);
+    valor.setAttribute("font-size", "11");
+if (d.dias > 0) {
+    valor.textContent = d.dias.toFixed(1) + " días";
+}
+    svg.appendChild(valor);
+});
+
+// EJE X
+const tituloX = document.createElementNS("http://www.w3.org/2000/svg", "text");
+tituloX.setAttribute("x", 300);
+tituloX.setAttribute("y", 410);
+tituloX.setAttribute("font-size", "11");
+tituloX.setAttribute("text-anchor", "middle");
+tituloX.textContent = "DÍAS DE ENTREGA";
+svg.appendChild(tituloX);
+
+
+// EJE Y
+const ejeY = document.createElementNS("http://www.w3.org/2000/svg", "text");
+ejeY.setAttribute("x", 5);
+ejeY.setAttribute("y", 200);
+ejeY.setAttribute("font-size", "11");
+ejeY.setAttribute("text-anchor", "middle");
+ejeY.setAttribute("transform", "rotate(-90 15 200)");
+ejeY.textContent = "COMUNIDADES AUTÓNOMAS";
+svg.appendChild(ejeY);
+
+    // 3. DIBUJAR CHART.JS
+
+let cont = {};
+
+    chart_vec.forEach(d => {
+    const m = d.MetodoPago?.trim();
+    if (m) cont[m] = (cont[m] || 0) + 1;
+});
+
+const labels = Object.keys(cont);
+const data = Object.values(cont);
+
+// colores donut
+const colores = [
+    "#A8DADC", "#F1FAEE", "#FFE5D9", "#D8F3DC",
+    "#E9C46A", "#BDE0FE", "#FFC8DD", "#CDB4DB"
+];
+const textoEnDonut = {
+    id: 'textoEnDonut',
+    afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        const dataset = chart.data.datasets[0];
+        const meta = chart.getDatasetMeta(0);
+
+        const total = dataset.data.reduce((a, b) => a + b, 0);
+
+        meta.data.forEach((arc, i) => {
+            const val = dataset.data[i];
+            const percent = ((val / total) * 100).toFixed(1) + "%";
+
+            const pos = arc.tooltipPosition();
+
+            ctx.save();
+            ctx.fillStyle = "#333";
+            ctx.font = "bold 12px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            ctx.fillText(percent, pos.x, pos.y);
+            ctx.restore();
+        });
+    }
+};
+
+new Chart(document.getElementById('miChart'), {
+    type: 'doughnut',
+	plugins:[textoEnDonut],
+    data: {
+        labels: labels,
+        datasets: [{
+            data: data,
+            backgroundColor: labels.map((_, i) => colores[i % colores.length]),
+            borderColor: "#fff",
+            borderWidth: 2
+        }]
+    },
+options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+        title: {
+            display: true,
+            text: "Distribución de métodos de pago",
+            font: {
+                size: 14
+            }
+        },
+        legend: {
+            position: 'top'
+        },
+        tooltip: {
+            callbacks: {
+                label: function (ctx) {
+                    const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                    const val = ctx.raw;
+                    const pct = ((val / total) * 100).toFixed(1);
+                    return `${ctx.label}: ${val} (${pct}%)`;
+                }
+            }
+        }
+    }
+}
+});
+
+
+// D3 SCATTER + LINEA + TENDENCIA
+
+const datad3 = d3_vec.map(d => ({
+    Precio: Number(d.PrecioLista.replace(",", ".")),
+    Rating: Number(d.RatingMedioBase.replace(",", "."))
+}));
+
+const d3Margin = { top: 10, right: 10, bottom: 30, left: 40 };
+const d3W = 500 - d3Margin.left - d3Margin.right;
+const d3H = 300 - d3Margin.top - d3Margin.bottom;
+
+const svgD3 = d3.select("#miD3")
+    .append("svg")
+    .attr("width", d3W + d3Margin.left + d3Margin.right)
+    .attr("height", d3H + d3Margin.top + d3Margin.bottom)
+    .append("g")
+    .attr("transform", `translate(${d3Margin.left},${d3Margin.top})`);
+
+// ESCALAS
+const x = d3.scaleLinear()
+    .domain([0, d3.max(datad3, d => d.Precio)])
+    .range([0, d3W]);
+
+const y = d3.scaleLinear()
+    .domain([0, d3.max(datad3, d => d.Rating)])
+    .range([d3H, 0]);
+
+// EJES
+svgD3.append("g")
+    .attr("transform", `translate(0,${d3H})`)
+    .call(d3.axisBottom(x));
+
+svgD3.append("g")
+    .call(d3.axisLeft(y));
+
+
+// SCATTER
+svgD3.selectAll("circle")
+    .data(datad3)
+    .enter()
+    .append("circle")
+    .attr("cx", d => x(d.Precio))
+    .attr("cy", d => y(d.Rating))
+    .attr("r", 3)
+    .style("fill", "#2a9d8f")
+    .style("opacity", 0.6);
+
+// REGRESIÓN LINEAL (TENDENCIA)
+const n = datad3.length;
+
+const sumX = d3.sum(datad3, d => d.Precio);
+const sumY = d3.sum(datad3, d => d.Rating);
+const sumXY = d3.sum(datad3, d => d.Precio * d.Rating);
+const sumX2 = d3.sum(datad3, d => d.Precio * d.Precio);
+
+const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+const intercept = (sumY - slope * sumX) / n;
+
+const trendData = d3.extent(datad3, d => d.Precio).map(xVal => ({
+    Precio: xVal,
+    Rating: slope * xVal + intercept
+}));
+
+const trendLine = d3.line()
+    .x(d => x(d.Precio))
+    .y(d => y(d.Rating));
+
+svgD3.append("path")
+    .datum(trendData)
+    .attr("fill", "none")
+    .attr("stroke", "#264653")
+    .attr("stroke-width", 2)
+    .attr("stroke-dasharray", "5,5")
+    .attr("opacity", 0.8)
+    .attr("d", trendLine);
+
+// LABEL EJE X
+svgD3.append("text")
+    .attr("x", d3W / 2)
+    .attr("y", d3H + 40)
+    .attr("text-anchor", "middle")
+    .style("font-size", "12px")
+    .text("PRECIO (€)");
+
+// LABEL EJE Y
+svgD3.append("text")
+    .attr("transform", "rotate(-90)")
+    .attr("x", -d3H / 2)
+    .attr("y", -30)
+    .attr("text-anchor", "middle")
+    .style("font-size", "12px")
+    .text("RATING MEDIO");
+	
+// 5. CANVAS: SESIONES vs PEDIDOS
+
+	const canvasLine = document.getElementById("nuevoCanvas");
+	const ctxLine = canvasLine.getContext("2d");
+
+	canvasLine.width = 900;
+	canvasLine.height = 400;
+
+	// DATOS LIMPIOS
+	const datosRaw = canvas_2.map(d => ({
+		carrito: Number(d.AnadidosCarrito),
+		pedidos: Number(d.PedidosCompletados)
+	}));
+
+	// AGRUPACIÓN
+	const grupo = 30;
+	const datosLine = [];
+
+	for (let i = 0; i < datosRaw.length; i += grupo) {
+		let sub = datosRaw.slice(i, i + grupo);
+
+		let avgCarrito = sub.reduce((a, b) => a + b.carrito, 0) / sub.length;
+		let avgPedidos = sub.reduce((a, b) => a + b.pedidos, 0) / sub.length;
+
+		datosLine.push({
+			carrito: avgCarrito,
+			pedidos: avgPedidos
+		});
+	}
+
+	// MÁRGENES
+	const mLeft = 40;
+	const mBottom = 40;
+	const mTop = 20;
+	const mRight = 20;
+
+	const w = canvasLine.width - mLeft - mRight;
+	const h = canvasLine.height - mTop - mBottom;
+
+	// ESCALA
+	const maxVal = Math.max(
+		...datosLine.map(d => d.carrito),
+		...datosLine.map(d => d.pedidos)
+	);
+
+	const scaleYLine = h / maxVal;
+	const stepX = w / (datosLine.length - 1);
+
+	// LIMPIAR
+	ctxLine.clearRect(0, 0, canvasLine.width, canvasLine.height);
+	ctxLine.fillStyle = "white";
+	ctxLine.fillRect(0, 0, canvasLine.width, canvasLine.height);
+
+	// EJES
+	ctxLine.strokeStyle = "#777";
+	ctxLine.beginPath();
+	ctxLine.moveTo(mLeft, mTop);
+	ctxLine.lineTo(mLeft, mTop + h);
+	ctxLine.lineTo(mLeft + w, mTop + h);
+	ctxLine.stroke();
+
+	// GRID
+	ctxLine.strokeStyle = "#ddd";
+	ctxLine.fillStyle = "#333";
+	ctxLine.font = "10px Arial";
+	ctxLine.textAlign = "right";
+
+	for (let i = 0; i <= 10; i++) {
+		const val = Math.round((maxVal / 10) * i);
+		const y = mTop + h - val * scaleYLine;
+
+		ctxLine.beginPath();
+		ctxLine.moveTo(mLeft, y);
+		ctxLine.lineTo(mLeft + w, y);
+		ctxLine.stroke();
+
+		ctxLine.fillText(val, mLeft - 5, y + 3);
+	}
+
+	// ÁREA CARRITO
+	ctxLine.beginPath();
+	datosLine.forEach((d, i) => {
+		const x = mLeft + i * stepX;
+		const y = mTop + h - d.carrito * scaleYLine;
+
+		if (i === 0) ctxLine.moveTo(x, y);
+		else ctxLine.lineTo(x, y);
+	});
+
+	ctxLine.lineTo(mLeft + (datosLine.length - 1) * stepX, mTop + h);
+	ctxLine.lineTo(mLeft, mTop + h);
+	ctxLine.closePath();
+
+	ctxLine.fillStyle = "rgba(144,202,249,0.3)";
+	ctxLine.fill();
+
+	// LÍNEA CARRITO
+	ctxLine.beginPath();
+	ctxLine.strokeStyle = "#90CAF9";
+	ctxLine.lineWidth = 2;
+
+	datosLine.forEach((d, i) => {
+		const x = mLeft + i * stepX;
+		const y = mTop + h - d.carrito * scaleYLine;
+
+		if (i === 0) ctxLine.moveTo(x, y);
+		else ctxLine.lineTo(x, y);
+	});
+	ctxLine.stroke();
+
+	// ÁREA PEDIDOS
+	ctxLine.beginPath();
+	datosLine.forEach((d, i) => {
+		const x = mLeft + i * stepX;
+		const y = mTop + h - d.pedidos * scaleYLine;
+
+		if (i === 0) ctxLine.moveTo(x, y);
+		else ctxLine.lineTo(x, y);
+	});
+
+	ctxLine.lineTo(mLeft + (datosLine.length - 1) * stepX, mTop + h);
+	ctxLine.lineTo(mLeft, mTop + h);
+	ctxLine.closePath();
+
+	ctxLine.fillStyle = "rgba(165,214,167,0.3)";
+	ctxLine.fill();
+
+	// LÍNEA PEDIDOS
+	ctxLine.beginPath();
+	ctxLine.strokeStyle = "#A5D6A7";
+	ctxLine.lineWidth = 2;
+
+	datosLine.forEach((d, i) => {
+		const x = mLeft + i * stepX;
+		const y = mTop + h - d.pedidos * scaleYLine;
+
+		if (i === 0) ctxLine.moveTo(x, y);
+		else ctxLine.lineTo(x, y);
+	});
+	ctxLine.stroke();
+
+	// LEYENDA
+	const legendX = mLeft;
+
+	ctxLine.font = "12px sans-serif";
+	ctxLine.textAlign = "left";
+
+	// carrito
+	ctxLine.fillStyle = "#90CAF9";
+	ctxLine.fillRect(legendX, 40, 12, 12);
+	ctxLine.fillStyle = "#333";
+	ctxLine.fillText("Añadidos carrito", legendX + 20, 50);
+
+	// pedidos
+	ctxLine.fillStyle = "#A5D6A7";
+	ctxLine.fillRect(legendX, 65, 12, 12);
+	ctxLine.fillStyle = "#333";
+	ctxLine.fillText("Pedidos completados", legendX + 20, 75);
+
+	// LABELS
+	ctxLine.textAlign = "center";
+	ctxLine.fillText("Relación carrito vs pedidos", mLeft + w / 2, canvasLine.height - 5);
+
+	ctxLine.save();
+	ctxLine.translate(15, mTop + h / 2);
+	ctxLine.rotate(-Math.PI / 2);
+	ctxLine.fillText("Media de eventos", 0, 0);
+	ctxLine.restore();
+
+
+
+// 6. SVG: MOTIVOS DE DEVOLUCIÓN (FIX ROBUSTO SIN CORTES)
+	const motivosSVG3_el = document.getElementById("nuevoSVG");
+	motivosSVG3_el.innerHTML = "";
+
+	// DATOS
+	const motivosSVG3_map = {};
+
+	svg_2.forEach(d => {
+		const motivo = d.MotivoDevolucion?.trim();
+		if (motivo) {
+			motivosSVG3_map[motivo] = (motivosSVG3_map[motivo] || 0) + 1;
+		}
+	});
+
+	const motivosSVG3_data = Object.entries(motivosSVG3_map)
+		.map(([motivo, total]) => ({ motivo, total }))
+		.filter(d => d.total > 0)
+		.sort((a, b) => b.total - a.total);
+
+	// CONFIG BASE
+	const motivosSVG3_barW = 16;
+	const motivosSVG3_gap = 12;
+
+	const motivosSVG3_left = 60;
+	const motivosSVG3_right_base = 30;
+
+	const motivosSVG3_h = 320;
+	const motivosSVG3_bottom_base = 110;
+	const motivosSVG3_top = 20;
+
+	// AJUSTE AUTOMÁTICO PARA ETIQUETAS LARGAS
+	let maxLabelLen = 0;
+
+	motivosSVG3_data.forEach(d => {
+		maxLabelLen = Math.max(maxLabelLen, d.motivo.length);
+	});
+
+	const motivosSVG3_bottom =
+		motivosSVG3_bottom_base + (maxLabelLen > 25 ? 25 : 0);
+
+	// ANCHO TOTAL
+	const motivosSVG3_w =
+		motivosSVG3_left +
+		motivosSVG3_data.length * (motivosSVG3_barW + motivosSVG3_gap) +
+		motivosSVG3_right_base;
+
+	// VIEWBOX
+	motivosSVG3_el.setAttribute(
+		"viewBox",
+		`0 0 ${motivosSVG3_w} ${motivosSVG3_h}`
+	);
+
+	// ESCALA
+	const motivosSVG3_max = Math.max(...motivosSVG3_data.map(d => d.total));
+
+	const motivosSVG3_chartH =
+		motivosSVG3_h - motivosSVG3_top - motivosSVG3_bottom;
+
+	const motivosSVG3_scaleY = motivosSVG3_chartH / motivosSVG3_max;
+
+	// GRID + EJE Y
+	for (let i = 0; i <= 5; i++) {
+		const val = Math.round((motivosSVG3_max / 5) * i);
+		const y = motivosSVG3_h - motivosSVG3_bottom - val * motivosSVG3_scaleY;
+
+		const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+		line.setAttribute("x1", motivosSVG3_left);
+		line.setAttribute("x2", motivosSVG3_w);
+		line.setAttribute("y1", y);
+		line.setAttribute("y2", y);
+		line.setAttribute("stroke", "#e6e6e6");
+
+		motivosSVG3_el.appendChild(line);
+
+		const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+		txt.setAttribute("x", motivosSVG3_left - 5);
+		txt.setAttribute("y", y + 4);
+		txt.setAttribute("text-anchor", "end");
+		txt.setAttribute("font-size", "10");
+		txt.setAttribute("fill", "#555");
+		txt.textContent = val;
+
+		motivosSVG3_el.appendChild(txt);
+	}
+
+	// COLORES
+	const motivosSVG3_colors = [
+		"#264653", "#2A9D8F", "#E9C46A",
+		"#F4A261", "#E76F51", "#8ECAE6"
+	];
+
+	// BARRAS + ETIQUETAS
+	motivosSVG3_data.forEach((d, i) => {
+
+		const cx = motivosSVG3_left + i * (motivosSVG3_barW + motivosSVG3_gap);
+
+		const barH = d.total * motivosSVG3_scaleY;
+		const y = motivosSVG3_h - motivosSVG3_bottom - barH;
+
+		const color = motivosSVG3_colors[i % motivosSVG3_colors.length];
+
+		// barra
+		const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+		rect.setAttribute("x", cx);
+		rect.setAttribute("y", y);
+		rect.setAttribute("width", motivosSVG3_barW);
+		rect.setAttribute("height", barH);
+		rect.setAttribute("fill", color);
+		rect.setAttribute("rx", "3");
+
+		motivosSVG3_el.appendChild(rect);
+
+		// valor
+		const val = document.createElementNS("http://www.w3.org/2000/svg", "text");
+		val.setAttribute("x", cx + motivosSVG3_barW / 2);
+		val.setAttribute("y", y - 5);
+		val.setAttribute("text-anchor", "middle");
+		val.setAttribute("font-size", "10");
+		val.setAttribute("fill", "#333");
+		val.textContent = d.total;
+
+		motivosSVG3_el.appendChild(val);
+
+		// EJE X REAL
+		const ejeX = motivosSVG3_h - motivosSVG3_bottom + 10;
+
+		// ETIQUETA ROTADA 45°
+		const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+
+		const labelX = cx + motivosSVG3_barW / 2;
+		const labelY = ejeX;
+
+		label.setAttribute("x", labelX);
+		label.setAttribute("y", labelY);
+		label.setAttribute("font-size", "9");
+
+		label.setAttribute("text-anchor", "end");
+		label.setAttribute("fill", "#333");
+
+		label.setAttribute(
+			"transform",
+			`rotate(-45 ${labelX} ${labelY})`
+		);
+
+		label.textContent = d.motivo;
+
+		motivosSVG3_el.appendChild(label);
+	});
+
+	const ejeX2 = document.createElementNS("http://www.w3.org/2000/svg", "text");
+	ejeX2.setAttribute("x", motivosSVG3_w / 2);
+	ejeX2.setAttribute("y", motivosSVG3_h - 10);
+	ejeX2.setAttribute("text-anchor", "middle");
+	ejeX2.setAttribute("font-size", "11");
+	ejeX2.textContent = "MOTIVOS DE DEVOLUCIÓN";
+	motivosSVG3_el.appendChild(ejeX2);
+
+	const ejeY2 = document.createElementNS("http://www.w3.org/2000/svg", "text");
+	ejeY2.setAttribute("x", 15);
+	ejeY2.setAttribute("y", motivosSVG3_h / 2);
+	ejeY2.setAttribute("transform", `rotate(-90 15 ${motivosSVG3_h / 2})`);
+	ejeY2.setAttribute("text-anchor", "middle");
+	ejeY2.setAttribute("font-size", "11");
+	ejeY2.textContent = "NÚMERO DE DEVOLUCIONES";
+	motivosSVG3_el.appendChild(ejeY2);
+
+
+
+// 7. CHART.JS: ESTADO DE PEDIDOS
+
+    const estadoPedidos_chartEl = document.getElementById("nuevoChartJS");
+    estadoPedidos_chartEl.height = 250;
+
+    // DATOS
+    const estadoPedidos_map = {};
+
+    chart_2.forEach(d => {
+        const estado = d.EstadoPedido?.trim();
+        if (estado) {
+            estadoPedidos_map[estado] = (estadoPedidos_map[estado] || 0) + 1;
+        }
+    });
+
+    const estadoPedidos_labels = Object.keys(estadoPedidos_map);
+    const estadoPedidos_values = Object.values(estadoPedidos_map);
+
+    // PALETA NUEVA
+	const estadoPedidos_palette = [
+		"#FF595E",
+		"#FFCA3A",
+		"#8AC926",
+		"#1982C4",
+		"#6A4C93",
+		"#FF924C",
+		"#00BBF9",
+		"#00F5D4"
+	];
+
+	new Chart(estadoPedidos_chartEl, {
+		type: 'bar',
+		data: {
+			labels: estadoPedidos_labels,
+			datasets: [{
+				label: "Pedidos",
+				data: estadoPedidos_values,
+
+				backgroundColor: estadoPedidos_labels.map((_, i) =>
+					estadoPedidos_palette[i % estadoPedidos_palette.length]
+				),
+
+				borderRadius: 6,
+				barThickness: 14,
+				barPercentage: 0.6,
+				categoryPercentage: 0.7
+			}]
+		},
+
+		options: {
+			indexAxis: 'y',
+			responsive: true,
+			maintainAspectRatio: false,
+
+			plugins: {
+				legend: {
+					display: false
+				}
+			},
+
+			scales: {
+				x: {
+					beginAtZero: true,
+					ticks: {
+						precision: 0
+					},
+					grid: {
+						color: "#eee"
+					},
+					title: {
+						display: true,
+						text: "Número de pedidos"
+					}
+				},
+				y: {
+					grid: {
+						display: false
+					},
+					title: {
+						display: true,
+						text: "Estado del pedido"
+					}
+				}
+			}
+		},
+
+		plugins: [
+			{
+				// VALOR AL FINAL DE CADA BARRA
+				id: 'estadoPedidos_valores',
+				afterDatasetsDraw(chart) {
+					const { ctx } = chart;
+
+					ctx.save();
+					ctx.font = "12px Arial";
+					ctx.fillStyle = "#111";
+					ctx.textAlign = "left";
+					ctx.textBaseline = "middle";
+
+					const meta = chart.getDatasetMeta(0);
+
+					meta.data.forEach((bar, i) => {
+						const value = estadoPedidos_values[i];
+
+						const x = bar.x + 8;
+						const y = bar.y;
+
+						ctx.fillText(value, x, y);
+					});
+
+					ctx.restore();
+				}
+			}
+		]
+	});
+	
+	
+// 8. D3: SEGMENTOS CLIENTES
+
+	const segmentRadar_clean = d3_3
+		.map(d => d.SegmentoCliente?.trim())
+		.filter(Boolean);
+
+	// conteo
+	const segmentRadar_map = {};
+
+	segmentRadar_clean.forEach(seg => {
+		segmentRadar_map[seg] = (segmentRadar_map[seg] || 0) + 1;
+	});
+
+	const segmentRadar_data = Object.entries(segmentRadar_map).map(([segmento, valor]) => ({
+		segmento,
+		valor
+	}));
+
+	// TAMAÑO
+	const segmentRadar_w = 600;
+	const segmentRadar_h = 500;
+	const segmentRadar_r = 170;
+
+	// limpiar
+	const segmentRadar_container = d3.select("#nuevoD3");
+	segmentRadar_container.html("");
+
+	const segmentRadar_svg = segmentRadar_container
+		.append("svg")
+		.attr("width", segmentRadar_w)
+		.attr("height", segmentRadar_h);
+
+	// CENTRADO
+	const segmentRadar_g = segmentRadar_svg
+		.append("g")
+		.attr("transform", `translate(${segmentRadar_w / 2},${segmentRadar_h / 2 + 15})`);
+
+	const segmentRadar_n = segmentRadar_data.length;
+	const segmentRadar_step = (Math.PI * 2) / segmentRadar_n;
+
+	const segmentRadar_max = d3.max(segmentRadar_data, d => d.valor);
+
+	// colores
+	const segmentRadar_colors = [
+		"#FF6B6B", "#FFD93D", "#6BCB77",
+		"#4D96FF", "#9D4EDD", "#FF8FAB"
+	];
+
+	// ejes
+	segmentRadar_data.forEach((d, i) => {
+
+		const angle = i * segmentRadar_step - Math.PI / 2;
+
+		const x = Math.cos(angle) * segmentRadar_r;
+		const y = Math.sin(angle) * segmentRadar_r;
+
+		segmentRadar_g.append("line")
+			.attr("x1", 0)
+			.attr("y1", 0)
+			.attr("x2", x)
+			.attr("y2", y)
+			.attr("stroke", "#e5e5e5");
+
+		segmentRadar_g.append("text")
+			.attr("x", Math.cos(angle) * (segmentRadar_r + 25))
+			.attr("y", Math.sin(angle) * (segmentRadar_r + 25))
+			.attr("text-anchor", "middle")
+			.attr("font-size", "12px")
+			.text(d.segmento);
+	});
+
+	// polígono
+	const points = segmentRadar_data.map((d, i) => {
+
+		const angle = i * segmentRadar_step - Math.PI / 2;
+		const r = (d.valor / segmentRadar_max) * (segmentRadar_r - 15);
+
+		return [Math.cos(angle) * r, Math.sin(angle) * r];
+	});
+
+	points.push(points[0]);
+
+	segmentRadar_g.append("path")
+		.datum(points)
+		.attr("d", d3.line())
+		.attr("fill", "rgba(255,107,107,0.25)")
+		.attr("stroke", "#FF6B6B")
+		.attr("stroke-width", 2);
+
+	// puntos + valores
+	segmentRadar_data.forEach((d, i) => {
+
+		const angle = i * segmentRadar_step - Math.PI / 2;
+		const r = (d.valor / segmentRadar_max) * (segmentRadar_r - 15);
+
+		const px = Math.cos(angle) * r;
+		const py = Math.sin(angle) * r;
+
+		segmentRadar_g.append("circle")
+			.attr("cx", px)
+			.attr("cy", py)
+			.attr("r", 5)
+			.attr("fill", segmentRadar_colors[i % segmentRadar_colors.length]);
+
+		segmentRadar_g.append("text")
+			.attr("x", px)
+			.attr("y", py - 10)
+			.attr("text-anchor", "middle")
+			.attr("font-size", "12px")
+			.attr("fill", "#222")
+			.text(d.valor);
+	});
+
+	// título
+	segmentRadar_svg.append("text")
+		.attr("x", segmentRadar_w / 2)
+		.attr("y", 25)
+		.attr("text-anchor", "middle")
+		.attr("font-size", "14px")
+		.text("NÚMERO DE CLIENTES POR SEGMENTO");
+	};
+
+
+</script>
+</div>
+</body>
+</html>
